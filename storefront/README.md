@@ -31,3 +31,5 @@ Run `npm start` and open the local address printed by Wrangler. Orders survive a
 ## Hosted build
 
 The Sites manifest in `.openai/hosting.json` declares the Worker and database binding. The build includes the schema in `dist/.openai/drizzle/` for the hosted migration. Local and hosted orders use separate databases.
+
+For Cloudflare Workers Builds, set the project root to `storefront` and the deploy command to `npm run deploy` (leave the build command empty). This command builds the app before running Wrangler, which then uses the generated deployment config. Running `npx wrangler deploy` by itself from a clean checkout fails because that generated config and the static assets do not exist until after the build.
