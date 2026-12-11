@@ -1,7 +1,9 @@
 "use client";
+import { useShop } from "./Store";
+
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { collectionUrl, inCollection, photo, productById } from "@/lib/catalog";
+import { collectionUrl, inCollection, photo } from "@/lib/catalog";
 import { Grid } from "./Shopping";
 const slides = [
   {
@@ -38,6 +40,9 @@ const slides = [
   },
 ];
 export function HomePage() {
+  const {
+    catalog: { products },
+  } = useShop();
   const [index, setIndex] = useState(0),
     [paused, setPaused] = useState(false);
   useEffect(() => {
@@ -106,9 +111,7 @@ export function HomePage() {
       <section className="section wrap">
         <h2>Premium decor</h2>
         <Grid
-          items={["bookends", "frame", "vase", "horse"].map(
-            (id) => productById.get(id)!,
-          )}
+          items={inCollection("premium-collection", products).slice(0, 4)}
         />
         <a className="section-link" href="/collections/premium-collection">
           Explore all
@@ -146,9 +149,7 @@ export function HomePage() {
       <section className="section wrap">
         <h2>New arrivals</h2>
         <Grid
-          items={["clock", "thali", "kadai", "frame"].map(
-            (id) => productById.get(id)!,
-          )}
+          items={inCollection("new-arrivals", products).slice(-4).reverse()}
         />
         <a href="/collections/new-arrivals" className="section-link">
           Explore all
@@ -163,7 +164,7 @@ export function HomePage() {
       </a>
       <section className="section wrap">
         <h2>Kitchenware</h2>
-        <Grid items={inCollection("kitchen-dining").slice(0, 4)} />
+        <Grid items={inCollection("kitchen-dining", products).slice(0, 4)} />
         <a className="section-link" href="/collections/kitchen-dining">
           Explore all
         </a>

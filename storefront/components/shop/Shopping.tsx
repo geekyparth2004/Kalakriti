@@ -14,8 +14,6 @@ import {
 } from "lucide-react";
 import {
   type Product,
-  products,
-  productById,
   money,
   productUrl,
   photo,
@@ -32,7 +30,7 @@ export function ProductCard({ p }: { p: Product }) {
       <div className="card-photo">
         <a href={productUrl(p)} aria-label={p.name}>
           <img
-            src={photo(p.id)}
+            src={p.images?.[0] ?? photo(p.id)}
             alt={p.name}
             loading="lazy"
             width="510"
@@ -44,11 +42,12 @@ export function ProductCard({ p }: { p: Product }) {
         )}
         <button
           className="quick-add"
+          disabled={p.stock === 0}
           onClick={() => add(p.id)}
           aria-label={"Add " + p.name + " to bag"}
         >
           <Plus size={17} />
-          <span>Add to bag</span>
+          <span>{p.stock === 0 ? "Sold out" : "Add to bag"}</span>
         </button>
       </div>
       <a className="card-name" href={productUrl(p)}>
@@ -97,6 +96,10 @@ export function Stepper({
   );
 }
 export function Bag({ full = false }: { full?: boolean }) {
+  const {
+    byId: productById,
+    catalog: { products },
+  } = useShop();
   const { lines, quantity, open, ready } = useShop(),
     count = lines.reduce((n, l) => n + l.qty, 0);
   if (!ready)
@@ -138,7 +141,7 @@ export function Bag({ full = false }: { full?: boolean }) {
                 <li key={l.id + String(l.gift)}>
                   <a href={productUrl(p)}>
                     <img
-                      src={photo(p.id)}
+                      src={p.images?.[0] ?? photo(p.id)}
                       alt={p.name}
                       width="84"
                       height="96"
@@ -156,7 +159,7 @@ export function Bag({ full = false }: { full?: boolean }) {
                     />
                   </div>
                   <div className="line-end">
-                    <strong>{money(linePrice(l))}</strong>
+                    <strong>{money(linePrice(l, productById))}</strong>
                     <button
                       className="icon"
                       aria-label={"Remove " + p.name}
@@ -173,7 +176,9 @@ export function Bag({ full = false }: { full?: boolean }) {
             <p>
               <strong>Subtotal</strong>
               <strong>
-                {money(lines.reduce((s, l) => s + linePrice(l), 0))}
+                {money(
+                  lines.reduce((s, l) => s + linePrice(l, productById), 0),
+                )}
               </strong>
             </p>
             <small>Standard delivery included within India.</small>
@@ -198,6 +203,9 @@ export function Bag({ full = false }: { full?: boolean }) {
   );
 }
 export function SearchPanel() {
+  const {
+    catalog: { products },
+  } = useShop();
   const { open } = useShop(),
     [q, setQ] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
@@ -222,7 +230,9 @@ export function SearchPanel() {
         );
       } catch {}
   }
-  const hits = q.trim() ? findProducts(q).slice(0, 6) : products.slice(0, 4);
+  const hits = q.trim()
+    ? findProducts(q, products).slice(0, 6)
+    : products.slice(0, 4);
   return (
     <Overlay
       label="Search the store"
@@ -278,7 +288,7 @@ export function SearchPanel() {
       <div className="suggest-list">
         {hits.map((p) => (
           <a key={p.id} href={productUrl(p)}>
-            <img src={photo(p.id)} alt="" />
+            <img src={p.images?.[0] ?? photo(p.id)} alt="" />
             <span>
               {p.name}
               <small>{money(p.price)}</small>
@@ -420,6 +430,11 @@ export function ProductDetail({ p }: { p: Product }) {
     [qty, setQty] = useState(1),
     [gift, setGift] = useState(false),
     [zoom, setZoom] = useState(false);
+  const {
+    catalog: { products },
+  } = useShop();
+  const [selected, setSelected] = useState(0);
+  const images = p.images?.length ? p.images : [photo(p.id)];
   const related = products
     .filter((v) => v.id !== p.id && v.tags.some((t) => p.tags.includes(t)))
     .sort(
@@ -434,16 +449,32 @@ export function ProductDetail({ p }: { p: Product }) {
         / {p.name}
       </p>
       <div className="detail-cols">
-        <button
-          className="detail-photo"
-          aria-label={"Enlarge photo of " + p.name}
-          onClick={() => setZoom(true)}
-        >
-          <img src={photo(p.id)} alt={p.name} />
-          <span>
-            <Plus size={20} />
-          </span>
-        </button>
+        <div>
+          <button
+            className="detail-photo"
+            aria-label={"Enlarge photo of " + p.name}
+            onClick={() => setZoom(true)}
+          >
+            <img src={images[selected]} alt={p.name} />
+            <span>
+              <Plus size={20} />
+            </span>
+          </button>
+          {images.length > 1 && (
+            <div className="photo-strip">
+              {images.map((url, i) => (
+                <button
+                  key={i}
+                  aria-label={"View photo " + (i + 1)}
+                  aria-pressed={selected === i}
+                  onClick={() => setSelected(i)}
+                >
+                  <img src={url} alt="" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="detail-info">
           <a className="overline" href="/collections/all">
             Kalakriti
@@ -452,7 +483,11 @@ export function ProductDetail({ p }: { p: Product }) {
           <p className="detail-price">{money(p.price)}</p>
           <small>Inclusive of taxes</small>
           <hr />
+          {p.heading && <h2>{p.heading}</h2>}
           <p>{p.description}</p>
+          {p.stock != null && (
+            <p>{p.stock === 0 ? "Sold out" : p.stock + " available"}</p>
+          )}
           <p className="finish">
             Material <strong>{p.material}</strong>
           </p>
@@ -469,11 +504,16 @@ export function ProductDetail({ p }: { p: Product }) {
             Add a gift box (+{money(giftFee)} per item)
           </label>
           <div className="buy-buttons">
-            <button className="outline" onClick={() => add(p.id, qty, gift)}>
+            <button
+              className="outline"
+              disabled={p.stock != null && p.stock < qty}
+              onClick={() => add(p.id, qty, gift)}
+            >
               Add to bag
             </button>
             <button
               className="solid"
+              disabled={p.stock != null && p.stock < qty}
               onClick={() => {
                 add(p.id, qty, gift, false);
                 location.assign("/checkout");
@@ -541,7 +581,7 @@ export function ProductDetail({ p }: { p: Product }) {
           >
             <X />
           </button>
-          <img src={photo(p.id)} alt={p.name} />
+          <img src={images[selected]} alt={p.name} />
         </Overlay>
       )}
     </main>

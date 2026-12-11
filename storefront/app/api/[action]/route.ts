@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers";
-import { giftFee, isLine, productById } from "@/lib/catalog";
+import { giftFee, isLine } from "@/lib/catalog";
+import { member } from "@/lib/account-server";
+import { readCatalog } from "@/lib/live-catalog";
 import type { CartLine } from "@/lib/catalog";
 
 const json = (value: unknown, status = 200) =>
@@ -68,6 +70,44 @@ export async function POST(
       const key = textValue(body.key);
       if (!/^[0-9a-f-]{36}$/i.test(key))
         return error("Refresh checkout and try again.");
+      const existing = await db
+        .prepare(
+          "SELECT reference,total_rupees,status,customer_json,lines_json FROM orders WHERE request_key=?",
+        )
+        .bind(key)
+        .first<{
+          reference: string;
+          total_rupees: number;
+          status: string;
+          customer_json: string;
+          lines_json: string;
+        }>();
+      if (existing) {
+        const old = JSON.parse(existing.lines_json) as CartLine[];
+        if (
+          existing.customer_json !== JSON.stringify(customer) ||
+          old.length !== lines.length ||
+          !old.every(
+            (l, i) =>
+              l.id === lines[i].id &&
+              l.qty === lines[i].qty &&
+              l.gift === lines[i].gift,
+          )
+        )
+          return error("Checkout key already used.", 409);
+        return json(
+          {
+            reference: existing.reference,
+            total: existing.total_rupees,
+            status: existing.status,
+          },
+          201,
+        );
+      }
+      const catalog = await readCatalog(),
+        productById = new Map(catalog.products.map((p) => [p.id, p]));
+      if (lines.some((l) => !productById.has(l.id)))
+        return error("An item is no longer available. Refresh your bag.", 409);
       const items = lines.map((l) => {
         const p = productById.get(l.id)!;
         return {
@@ -94,7 +134,7 @@ export async function POST(
         crypto.randomUUID().replaceAll("-", "").slice(0, 16).toUpperCase();
       await db
         .prepare(
-          "INSERT INTO orders (reference,request_key,request_hash,customer_json,lines_json,total_rupees) VALUES(?,?,?,?,?,?) ON CONFLICT(request_key) DO NOTHING",
+          "INSERT INTO orders (reference,request_key,request_hash,customer_json,lines_json,total_rupees,tracked,account_id) VALUES(?,?,?,?,?,?,1,?) ON CONFLICT(request_key) DO NOTHING",
         )
         .bind(
           reference,
@@ -103,6 +143,7 @@ export async function POST(
           JSON.stringify(customer),
           JSON.stringify(items),
           total,
+          (await member(request))?.id ?? null,
         )
         .run();
       const saved = await db
@@ -137,13 +178,15 @@ export async function POST(
         return error("Enter your order reference and checkout email.");
       const order = await db
         .prepare(
-          "SELECT reference,total_rupees AS total,status,lines_json,created_at FROM orders WHERE reference=? AND json_extract(customer_json,'$.email')=?",
+          "SELECT reference,total_rupees AS total,status,carrier,tracking,lines_json,created_at FROM orders WHERE reference=? AND json_extract(customer_json,'$.email')=?",
         )
         .bind(reference, email)
         .first<{
           reference: string;
           total: number;
           status: string;
+          carrier: string;
+          tracking: string;
           lines_json: string;
           created_at: string;
         }>();
@@ -153,6 +196,8 @@ export async function POST(
         reference: order.reference,
         total: order.total,
         status: order.status,
+        carrier: order.carrier,
+        tracking: order.tracking,
         items: JSON.parse(order.lines_json),
         created: order.created_at,
       });
@@ -190,6 +235,11 @@ export async function POST(
     }
     return error("Page not found.", 404);
   } catch (e) {
+    if (e instanceof Error && /stock >= 0|catalog changed/i.test(e.message))
+      return error(
+        "An item changed price or has insufficient stock. Refresh your bag.",
+        409,
+      );
     console.error(
       "Storefront storage request failed",
       action,

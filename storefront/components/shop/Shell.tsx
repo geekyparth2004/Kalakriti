@@ -9,12 +9,15 @@ import {
   X,
   ChevronDown,
 } from "lucide-react";
-import { collectionUrl, menus } from "@/lib/catalog";
+import { collectionUrl } from "@/lib/catalog";
 import { useShop, Overlay, post } from "./Store";
 import { Bag, SearchPanel } from "./Shopping";
 
 const brand = <span className="wordmark">Kalakriti</span>;
 export function Header() {
+  const {
+    catalog: { menus },
+  } = useShop();
   const path = usePathname(),
     home = path === "/";
   const { lines, drawer, open } = useShop(),
@@ -68,8 +71,13 @@ export function Header() {
             >
               <Search />
             </button>
-            <a className="icon" href="/account" aria-label="My orders">
+            <a
+              className="icon"
+              href="/account"
+              aria-label="Log in or open your account"
+            >
               <UserRound />
+              <span className="account-link-label">Account</span>
             </a>
             <button
               className="icon bag-icon"
@@ -167,7 +175,7 @@ export function Header() {
               )}
             </div>
           ))}
-          <a href="/account">My orders</a>
+          <a href="/account">Account · Log in or sign up</a>
         </Overlay>
       )}
     </>

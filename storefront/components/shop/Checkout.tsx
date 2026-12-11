@@ -2,7 +2,7 @@
 import { useState, type FormEvent, useEffect, useRef } from "react";
 import { Check, ShoppingBag } from "lucide-react";
 import { useShop, post } from "./Store";
-import { productById, photo, money, linePrice } from "@/lib/catalog";
+import { photo, money, linePrice } from "@/lib/catalog";
 type Receipt = { reference: string; total: number; status: string };
 function previous(): Receipt[] {
   try {
@@ -49,7 +49,7 @@ const states =
     "|",
   );
 export function Checkout() {
-  const { lines, clear, ready } = useShop(),
+  const { byId: productById, lines, clear, ready } = useShop(),
     [receipt, setReceipt] = useState<Receipt | null>(null),
     [busy, setBusy] = useState(false),
     [err, setErr] = useState("");
@@ -148,7 +148,7 @@ export function Checkout() {
         </a>
       </main>
     );
-  const total = lines.reduce((n, l) => n + linePrice(l), 0);
+  const total = lines.reduce((n, l) => n + linePrice(l, productById), 0);
   return (
     <main className="wrap checkout">
       <p className="crumb">
@@ -239,7 +239,7 @@ export function Checkout() {
             const p = productById.get(l.id)!;
             return (
               <div className="summary-line" key={l.id + String(l.gift)}>
-                <img src={photo(l.id)} alt="" />
+                <img src={p.images?.[0] ?? photo(l.id)} alt="" />
                 <div>
                   {p.name}
                   <small>
@@ -247,7 +247,7 @@ export function Checkout() {
                     {l.gift ? " · Gift box" : ""}
                   </small>
                 </div>
-                <strong>{money(linePrice(l))}</strong>
+                <strong>{money(linePrice(l, productById))}</strong>
               </div>
             );
           })}
@@ -273,6 +273,8 @@ export function Checkout() {
   );
 }
 type Tracked = Receipt & {
+  carrier: string;
+  tracking: string;
   items: { id: string; qty: number; name: string; gift: boolean }[];
   created: string;
 };
@@ -336,6 +338,11 @@ export function Orders() {
       {order && (
         <section className="order-result" aria-live="polite">
           <h2>{order.status}</h2>
+          {order.carrier && (
+            <p>
+              {order.carrier} · {order.tracking}
+            </p>
+          )}
           <p>
             {order.reference} · {order.created.slice(0, 10)}
           </p>

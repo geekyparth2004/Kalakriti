@@ -1,9 +1,13 @@
 "use client";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import type { Catalog } from "@/lib/live-catalog";
+import { type Product } from "@/lib/catalog";
 import type { ReactNode } from "react";
 import { isLine, type CartLine } from "@/lib/catalog";
 
 type Store = {
+  catalog: Catalog;
+  byId: Map<string, Product>;
   lines: CartLine[];
   ready: boolean;
   drawer: "bag" | "menu" | "search" | null;
@@ -23,7 +27,14 @@ function readBag() {
     return [];
   }
 }
-export function ShopProvider({ children }: { children: ReactNode }) {
+export function ShopProvider({
+  children,
+  catalog,
+}: {
+  children: ReactNode;
+  catalog: Catalog;
+}) {
+  const byId = new Map(catalog.products.map((p) => [p.id, p]));
   const [lines, setLines] = useState<CartLine[]>([]);
   const [ready, setReady] = useState(false);
   const [drawer, open] = useState<Store["drawer"]>(null);
@@ -61,7 +72,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider
       value={{
-        lines,
+        catalog,
+        byId,
+        lines: lines.filter((l) => byId.has(l.id)),
         ready,
         drawer,
         open,

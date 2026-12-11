@@ -6,6 +6,7 @@ import { sites } from "./scripts/vite/sites-vite-plugin";
 
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
+const productionStore = process.env.KALAKRITI_PRODUCTION === "1";
 const managedLinux = readExecutionProfile() === "managed-linux";
 
 export default defineConfig(async () => {
@@ -42,8 +43,22 @@ export default defineConfig(async () => {
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
         inspectorPort: false,
         config: {
+          ...(productionStore ? { name: "kalakriti" } : {}),
           main: "./worker/index.ts",
-          d1_databases: [{ binding: "DB", database_name: "kalakriti-local", database_id: "00000000-0000-4000-8000-000000000000" }],
+          r2_buckets: [
+            { binding: "PHOTOS", bucket_name: "kalakriti-product-photos" },
+          ],
+          d1_databases: [
+            {
+              binding: "DB",
+              database_name: productionStore
+                ? "kalakriti-orders"
+                : "kalakriti-local",
+              database_id: productionStore
+                ? "015cbd4f-6502-4b97-9591-bfa88f331d16"
+                : "00000000-0000-4000-8000-000000000000",
+            },
+          ],
           compatibility_flags: ["nodejs_compat"],
         },
       }),

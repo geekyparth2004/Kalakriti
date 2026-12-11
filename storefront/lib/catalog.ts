@@ -1,4 +1,8 @@
 export type Product = {
+  slug?: string;
+  heading?: string;
+  images?: string[];
+  stock?: number | null;
   id: string;
   name: string;
   price: number;
@@ -216,7 +220,7 @@ export const productById = new Map(products.map((p) => [p.id, p]));
 export const money = (value: number) => "₹" + value.toLocaleString("en-IN");
 export const photo = (id: string) => "/images/" + id + ".webp";
 export const productUrl = (p: Product) =>
-  "/products/" + p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  "/products/" + (p.slug ?? p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"));
 export type Menu = {
   name: string;
   slug: string;
@@ -303,14 +307,12 @@ for (const menu of menus) {
   for (const [name, slug] of menu.children || []) collectionNames[slug] = name;
 }
 export const collectionUrl = (slug: string) => "/collections/" + slug;
-export function inCollection(slug: string) {
-  return slug === "all"
-    ? products
-    : products.filter((p) => p.tags.includes(slug));
+export function inCollection(slug: string, items: Product[] = products) {
+  return slug === "all" ? items : items.filter((p) => p.tags.includes(slug));
 }
-export function findProducts(query: string) {
+export function findProducts(query: string, items: Product[] = products) {
   const words = query.trim().toLowerCase().split(/\s+/);
-  return products.filter((p) =>
+  return items.filter((p) =>
     words.every((word) =>
       (p.name + " " + p.material + " " + p.tags.join(" ").replaceAll("-", " "))
         .toLowerCase()
@@ -324,16 +326,17 @@ export function isLine(item: unknown): item is CartLine {
   if (!item || typeof item !== "object") return false;
   const line = item as CartLine;
   return (
-    productById.has(line.id) &&
+    typeof line.id === "string" &&
+    line.id.length > 0 &&
+    line.id.length <= 80 &&
     Number.isInteger(line.qty) &&
     line.qty >= 1 &&
     line.qty <= 20 &&
     typeof line.gift === "boolean"
   );
 }
-export function linePrice(line: CartLine) {
+export function linePrice(line: CartLine, byId = productById) {
   return (
-    ((productById.get(line.id)?.price ?? 0) + (line.gift ? giftFee : 0)) *
-    line.qty
+    ((byId.get(line.id)?.price ?? 0) + (line.gift ? giftFee : 0)) * line.qty
   );
 }

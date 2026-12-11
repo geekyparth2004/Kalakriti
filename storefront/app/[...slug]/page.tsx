@@ -1,13 +1,7 @@
+import { readCatalog, type Catalog } from "@/lib/live-catalog";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import {
-  collectionNames,
-  products,
-  productUrl,
-  inCollection,
-  findProducts,
-  photo,
-} from "@/lib/catalog";
+import { productUrl, inCollection, findProducts, photo } from "@/lib/catalog";
 import { pages, articles } from "@/lib/pages";
 import { Bag, Listing, ProductDetail } from "@/components/shop/Shopping";
 import { Checkout, Orders, Inquiry } from "@/components/shop/Checkout";
@@ -16,7 +10,11 @@ type Props = {
   params: Promise<{ slug: string[] }>;
   searchParams: Promise<{ q?: string | string[] }>;
 };
-function titleOf(slug: string[]) {
+function titleOf(slug: string[], { products, collections }: Catalog) {
+  const collectionNames = Object.fromEntries([
+    ["all", "All Products"],
+    ...collections.map((c) => [c.slug, c.name]),
+  ]);
   const [kind, id, article] = slug;
   if (
     kind === "collections" &&
@@ -45,14 +43,24 @@ function titleOf(slug: string[]) {
 }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  return { title: (titleOf(slug) || "Page not found") + " | Kalakriti" };
+  return {
+    title:
+      (titleOf(slug, await readCatalog()) || "Page not found") + " | Kalakriti",
+  };
 }
 export default async function Page({ params, searchParams }: Props) {
   const { slug } = await params,
     [kind, id, article] = slug;
-  if (!titleOf(slug) || slug.length > 3) notFound();
+  const catalog = await readCatalog(),
+    { products } = catalog;
+  if (!titleOf(slug, catalog) || slug.length > 3) notFound();
   if (kind === "collections")
-    return <Listing name={collectionNames[id]} items={inCollection(id)} />;
+    return (
+      <Listing
+        name={titleOf(slug, catalog)!}
+        items={inCollection(id, products)}
+      />
+    );
   if (kind === "products")
     return (
       <ProductDetail
@@ -65,7 +73,7 @@ export default async function Page({ params, searchParams }: Props) {
     return (
       <Listing
         name={q ? "Search results for “" + q + "”" : "Search products"}
-        items={findProducts(q)}
+        items={findProducts(q, products)}
         query={q}
       />
     );
