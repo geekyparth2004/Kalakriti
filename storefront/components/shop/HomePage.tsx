@@ -41,8 +41,9 @@ const slides = [
 ];
 export function HomePage() {
   const {
-    catalog: { products },
+    catalog: { products, collections },
   } = useShop();
+  const names = new Map(collections.map((c) => [c.slug, c.name]));
   const [index, setIndex] = useState(0),
     [paused, setPaused] = useState(false);
   useEffect(() => {
@@ -77,8 +78,13 @@ export function HomePage() {
         <div className="hero-copy" key={s.title}>
           <span className="hero-kicker">{s.category}</span>
           <h1>{s.title}</h1>
-          <a href={collectionUrl(s.slug)} className="hero-cta">
-            {s.cta}
+          <a
+            href={collectionUrl(names.has(s.slug) ? s.slug : "all")}
+            className="hero-cta"
+          >
+            {names.has(s.slug)
+              ? "Shop " + names.get(s.slug)
+              : "Shop all products"}
           </a>
         </div>
         <button
@@ -108,67 +114,88 @@ export function HomePage() {
           ))}
         </div>
       </section>
-      <section className="section wrap">
-        <h2>Premium decor</h2>
-        <Grid
-          items={inCollection("premium-collection", products).slice(0, 4)}
-        />
-        <a className="section-link" href="/collections/premium-collection">
-          Explore all
-        </a>
-      </section>
+      {names.has("premium-collection") && (
+        <section className="section wrap">
+          <h2>{names.get("premium-collection")}</h2>
+          <Grid
+            items={inCollection("premium-collection", products).slice(0, 4)}
+          />
+          <a className="section-link" href="/collections/premium-collection">
+            Explore all
+          </a>
+        </section>
+      )}
       <section className="section categories wrap">
         <h2>Shop by category</h2>
         <div className="category-grid">
-          {[
-            ["bookends", "Bookends", "bookends"],
-            ["frame", "Photo Frames", "photo-frames"],
-            ["vase", "Vases", "vases"],
-          ].map(([id, name, slug]) => (
-            <a key={id} href={collectionUrl(slug)}>
-              <img src={photo(id)} loading="lazy" alt="" />
-              <span>{name}</span>
+          {["bookends", "photo-frames", "vases"]
+            .filter((slug) => names.has(slug))
+            .map((slug) => {
+              const image = products.find((p) => p.tags.includes(slug))
+                ?.images[0];
+              return (
+                image && (
+                  <a key={slug} href={collectionUrl(slug)}>
+                    <img src={image} alt="" loading="lazy" />
+                    <span>{names.get(slug)}</span>
+                  </a>
+                )
+              );
+            })}
+        </div>
+        <div className="category-directory">
+          {collections.map((c) => (
+            <a key={c.slug} href={collectionUrl(c.slug)}>
+              {c.name}
             </a>
           ))}
         </div>
       </section>
-      <section className="garden">
-        <img
-          src={photo("birdbath")}
-          loading="lazy"
-          alt="Stone birdbath among garden foliage"
-        />
-        <div>
-          <h2>Garden decor</h2>
-          <p>Stone birds, quiet corners and a little space outdoors.</p>
-          <a className="outline" href="/collections/garden-decor">
-            Shop the collection
+      {names.has("garden-decor") && (
+        <section className="garden">
+          <img
+            src={photo("birdbath")}
+            loading="lazy"
+            alt="Stone birdbath among garden foliage"
+          />
+          <div>
+            <h2>{names.get("garden-decor")}</h2>
+            <p>Stone birds, quiet corners and a little space outdoors.</p>
+            <a className="outline" href="/collections/garden-decor">
+              Shop the collection
+            </a>
+          </div>
+        </section>
+      )}
+      {names.has("new-arrivals") && (
+        <section className="section wrap">
+          <h2>{names.get("new-arrivals")}</h2>
+          <Grid
+            items={inCollection("new-arrivals", products).slice(-4).reverse()}
+          />
+          <a href="/collections/new-arrivals" className="section-link">
+            Explore all
           </a>
-        </div>
-      </section>
-      <section className="section wrap">
-        <h2>New arrivals</h2>
-        <Grid
-          items={inCollection("new-arrivals", products).slice(-4).reverse()}
-        />
-        <a href="/collections/new-arrivals" className="section-link">
-          Explore all
+        </section>
+      )}
+      {names.has("god-idols") && (
+        <a className="feature-banner" href="/collections/god-idols">
+          <img src={photo("hero-ganesh")} alt="" loading="lazy" />
+          <div>
+            <h2>{names.get("god-idols")}</h2>
+            <span className="hero-cta">Discover the collection</span>
+          </div>
         </a>
-      </section>
-      <a className="feature-banner" href="/collections/god-idols">
-        <img src={photo("hero-ganesh")} alt="" loading="lazy" />
-        <div>
-          <h2>God idols</h2>
-          <span className="hero-cta">Discover the collection</span>
-        </div>
-      </a>
-      <section className="section wrap">
-        <h2>Kitchenware</h2>
-        <Grid items={inCollection("kitchen-dining", products).slice(0, 4)} />
-        <a className="section-link" href="/collections/kitchen-dining">
-          Explore all
-        </a>
-      </section>
+      )}
+      {names.has("kitchen-dining") && (
+        <section className="section wrap">
+          <h2>{names.get("kitchen-dining")}</h2>
+          <Grid items={inCollection("kitchen-dining", products).slice(0, 4)} />
+          <a className="section-link" href="/collections/kitchen-dining">
+            Explore all
+          </a>
+        </section>
+      )}
     </main>
   );
 }

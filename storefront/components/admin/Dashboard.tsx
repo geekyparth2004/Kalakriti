@@ -20,7 +20,7 @@ const sections = [
   ["Overview", LayoutDashboard],
   ["Products", Package],
   ["Inventory", Boxes],
-  ["Collections", FolderOpen],
+  ["Categories", FolderOpen],
   ["Orders", ClipboardList],
   ["Settings", Settings],
 ] as const;
@@ -349,9 +349,9 @@ export function Dashboard() {
                   {!filtered?.length && <p>No matching products.</p>}
                 </section>
               ))}
-            {tab === "Collections" && (
+            {tab === "Categories" && (
               <section className="ops-panel">
-                <h2>Collections</h2>
+                <h2>Categories</h2>
                 <form
                   className="action-row"
                   key={editGroup?.slug ?? "new"}
@@ -367,7 +367,7 @@ export function Dashboard() {
                       });
                       form.reset();
                       setEditGroup(null);
-                      saved("Collection saved.");
+                      saved("Category saved.");
                     } catch (err) {
                       setError((err as Error).message);
                     } finally {
@@ -376,17 +376,17 @@ export function Dashboard() {
                   }}
                 >
                   <label>
-                    {editGroup ? "Rename collection" : "New collection"}
+                    {editGroup ? "Edit category" : "New category"}
                     <input
                       name="name"
                       required
                       maxLength={80}
                       defaultValue={editGroup?.name}
-                      placeholder="Collection name"
+                      placeholder="Category name"
                     />
                   </label>
                   <button className="solid" disabled={busy}>
-                    {editGroup ? "Save name" : "Add collection"}
+                    {editGroup ? "Save name" : "Add category"}
                   </button>
                   {editGroup && (
                     <button type="button" onClick={() => setEditGroup(null)}>
@@ -396,22 +396,53 @@ export function Dashboard() {
                 </form>
                 <div className="collections-list">
                   {data.collections.map((c) => (
-                    <button
-                      key={c.slug}
-                      onClick={() => {
-                        setEditGroup(c);
-                        window.scrollTo({ top: 0, behavior: "smooth" });
-                      }}
-                    >
-                      <strong>{c.name}</strong>
-                      <small>
-                        {
-                          data.products.filter((p) => p.tags.includes(c.slug))
-                            .length
-                        }{" "}
-                        items · Rename
-                      </small>
-                    </button>
+                    <div className="category-actions" key={c.slug}>
+                      <button
+                        aria-label={"Edit " + c.name}
+                        onClick={() => {
+                          setEditGroup(c);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                      >
+                        <strong>{c.name}</strong>
+                        <small>
+                          {
+                            data.products.filter((p) => p.tags.includes(c.slug))
+                              .length
+                          }{" "}
+                          items · Edit
+                        </small>
+                      </button>
+                      <button
+                        disabled={busy}
+                        onClick={async () => {
+                          if (
+                            !confirm(
+                              "Remove “" +
+                                c.name +
+                                "” from the storefront? Its products will stay in All Products.",
+                            )
+                          )
+                            return;
+                          setBusy(true);
+                          try {
+                            await api("remove-category", {
+                              slug: c.slug,
+                              previous: c.name,
+                            });
+                            if (editGroup?.slug === c.slug) setEditGroup(null);
+                            saved("Category removed.");
+                          } catch (err) {
+                            setError((err as Error).message);
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                        aria-label={"Remove " + c.name}
+                      >
+                        Remove
+                      </button>
+                    </div>
                   ))}
                 </div>
               </section>

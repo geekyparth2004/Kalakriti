@@ -221,6 +221,12 @@ const footerGroups = [
   },
 ];
 export function Footer() {
+  const {
+    catalog: { collections },
+  } = useShop();
+  const names = new Map(
+    collections.map((c) => [collectionUrl(c.slug), c.name]),
+  );
   const [msg, setMsg] = useState(""),
     [busy, setBusy] = useState(false);
   return (
@@ -230,11 +236,16 @@ export function Footer() {
           {footerGroups.map((g) => (
             <div key={g.name}>
               <h3>{g.name}</h3>
-              {g.links.map(([n, url]) => (
-                <a href={url} key={n}>
-                  {n}
-                </a>
-              ))}
+              {g.links
+                .filter(
+                  ([, url]) =>
+                    !url.startsWith("/collections/") || names.has(url),
+                )
+                .map(([n, url]) => (
+                  <a href={url} key={url}>
+                    {names.get(url) ?? n}
+                  </a>
+                ))}
             </div>
           ))}
           <div className="newsletter">

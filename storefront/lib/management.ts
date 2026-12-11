@@ -93,6 +93,23 @@ export async function management(
     changed(r.meta.changes);
     return { ok: true };
   }
+  if (action === "remove-category") {
+    const slug = field(b.slug, 100),
+      name = field(b.previous, 80);
+    const results = await db.batch([
+      db
+        .prepare(
+          `UPDATE products SET tags=(SELECT json_group_array(value) FROM json_each(products.tags) WHERE value<>?), version=version+1
+      WHERE EXISTS (SELECT 1 FROM json_each(products.tags) WHERE value=?) AND EXISTS(SELECT 1 FROM collections WHERE slug=? AND name=?)`,
+        )
+        .bind(slug, slug, slug, name),
+      db
+        .prepare("DELETE FROM collections WHERE slug=? AND name=?")
+        .bind(slug, name),
+    ]);
+    changed(results[1].meta.changes);
+    return { ok: true };
+  }
   if (action === "collection") {
     const name = field(b.name, 80),
       slug = b.slug
@@ -170,9 +187,14 @@ export async function management(
         (
           await db
             .prepare(
-              "UPDATE products SET name=?,heading=?,description=?,material=?,price=?,stock=?,tags=?,images=?,version=version+1 WHERE id=? AND active=1 AND version=?",
+              "UPDATE products SET name=?,heading=?,description=?,material=?,price=?,stock=?,tags=?,images=?,version=version+1 WHERE id=? AND active=1 AND version=? AND NOT EXISTS(SELECT 1 FROM json_each(?) WHERE value NOT IN (SELECT slug FROM collections))",
             )
-            .bind(...args, field(b.id, 80), integer(b.version, 1, 2147483647))
+            .bind(
+              ...args,
+              field(b.id, 80),
+              integer(b.version, 1, 2147483647),
+              JSON.stringify(b.tags),
+            )
             .run()
         ).meta.changes,
       );
@@ -185,12 +207,13 @@ export async function management(
             .replace(/^-|-$/g, "") || "product") +
           "-" +
           id.slice(0, 8);
-      await db
+      const inserted = await db
         .prepare(
-          "INSERT INTO products(name,heading,description,material,price,stock,tags,images,id,slug) VALUES(?,?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO products(name,heading,description,material,price,stock,tags,images,id,slug) SELECT ?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM json_each(?) WHERE value NOT IN (SELECT slug FROM collections))",
         )
-        .bind(...args, id, slug)
+        .bind(...args, id, slug, JSON.stringify(b.tags))
         .run();
+      changed(inserted.meta.changes);
     }
     return { ok: true };
   }

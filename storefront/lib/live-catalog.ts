@@ -24,9 +24,6 @@ export const readCatalog = cache(async (): Promise<Catalog> => {
   ]);
   const collections = groups.results as Collection[];
   const names = new Map(collections.map((c) => [c.slug, c.name]));
-  const known = new Set(
-    menus.flatMap((m) => [m.slug, ...(m.children ?? []).map((c) => c[1])]),
-  );
   const navigation: Menu[] = menus
     .filter((m) => names.has(m.slug))
     .map((m) => ({
@@ -36,6 +33,9 @@ export const readCatalog = cache(async (): Promise<Catalog> => {
         ?.filter((c) => names.has(c[1]))
         .map(([, s]) => [names.get(s)!, s]),
     }));
+  const known = new Set(
+    navigation.flatMap((m) => [m.slug, ...(m.children ?? []).map((c) => c[1])]),
+  );
   return {
     products: items.results.map(
       (r) =>

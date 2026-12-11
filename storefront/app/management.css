@@ -334,3 +334,16 @@
     font-size: 1.7rem;
   }
 }
+
+.category-actions {
+  display: grid;
+  border: 1px solid var(--border);
+}
+.collections-list .category-actions button {
+  border: 0;
+}
+.category-actions button + button {
+  color: var(--accent);
+  text-decoration: underline;
+  font-size: 0.8rem;
+}

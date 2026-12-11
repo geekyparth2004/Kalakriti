@@ -445,8 +445,8 @@ export function ProductDetail({ p }: { p: Product }) {
   return (
     <main className="wrap detail">
       <p className="crumb">
-        <a href="/">Home</a> / <a href={collectionUrl(p.tags[0])}>Collection</a>{" "}
-        / {p.name}
+        <a href="/">Home</a> /{" "}
+        <a href={collectionUrl(p.tags[0] ?? "all")}>Collection</a> / {p.name}
       </p>
       <div className="detail-cols">
         <div>

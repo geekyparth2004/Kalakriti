@@ -1424,3 +1424,22 @@ details p {
   padding: 0.24rem 0.65rem;
   font-size: 0.85rem;
 }
+
+.category-directory {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
+}
+.category-directory a {
+  border: 1px solid var(--line);
+  padding: 0.4rem 0.85rem;
+  border-radius: 1.5rem;
+  font-size: 0.83rem;
+}
+.category-directory a:hover,
+.category-directory a:focus-visible {
+  border-color: var(--wine);
+  color: var(--wine);
+}
